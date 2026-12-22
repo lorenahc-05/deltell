@@ -196,6 +196,48 @@ const hit = new THREE.Mesh(
 hit.position.set(LOOK_POS.x, PLINTH_H + 0.95, LOOK_POS.z);
 scene.add(hit);
 
+/* ---------- escaparate (GLB) contra la pared izquierda ---------- */
+// El modelo viene con Z arriba (trimesh): se endereza y se escala para que quepa bajo el techo.
+const SHOP = { scale: 0.74, z: -1.8, flip: false };
+(async () => {
+  try {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync('./models/escaparate-prada.glb');
+    const model = gltf.scene;
+    model.rotation.x = -Math.PI / 2;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.name === 'Rotulo_PRADA') { // los UV del cartel no caen en la cara frontal: proyección plana (x, z)
+        const g = o.geometry, p = g.attributes.position, uv = g.attributes.uv;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox;
+        for (let i = 0; i < p.count; i++) {
+          uv.setXY(i, (p.getX(i) - min.x) / (max.x - min.x), 1 - (p.getZ(i) - min.z) / (max.z - min.z));
+        }
+        uv.needsUpdate = true;
+      }
+      o.castShadow = o.receiveShadow = true;
+      for (const m of [].concat(o.material)) if (m.map) m.map.anisotropy = maxAniso;
+    });
+    const shop = new THREE.Group();
+    shop.add(model);
+    shop.scale.setScalar(SHOP.scale);
+    const half = 0.675 * SHOP.scale; // medio fondo del modelo
+    shop.position.set(-W / 2 + half + 0.02, 0, SHOP.z);
+    shop.rotation.y = Math.PI / 2 + (SHOP.flip ? Math.PI : 0); // la fachada mira al interior de la sala
+    scene.add(shop);
+    // luz propia para que el interior del escaparate no quede apagado
+    const glow = new THREE.PointLight(0xfff1de, 6, 5, 2);
+    glow.position.set(-W / 2 + 0.7, 2.6, SHOP.z);
+    scene.add(glow);
+    // colisiones: se camina por delante, no a través
+    for (let dz = -1.2; dz <= 1.2; dz += 0.8) colliders.push({ x: -W / 2 + half * 2, z: SHOP.z + dz, r: 0.85 });
+    window.__shop = shop;
+  } catch (err) {
+    console.warn('No se pudo cargar el escaparate', err);
+  }
+})();
+
 /* ---------- textos en 3D: marca y cartela ---------- */
 async function textPlane({ text, w, h, px, font, color, bg = null, letter = 0, align = 'center' }) {
   await document.fonts.load(`${px}px "Instrument Serif"`);
