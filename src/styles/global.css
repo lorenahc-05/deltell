@@ -1395,3 +1395,32 @@ html.intro .brand {
     display: none;
   }
 }
+
+/* About us: título grande a la izquierda, texto a la derecha (como en el diseño) */
+.about {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--gap);
+  padding: clamp(48px, 8vw, 120px) var(--gutter) clamp(64px, 10vw, 160px);
+  border-bottom: 1px solid currentColor;
+  align-items: start;
+}
+.about__title {
+  grid-column: 1 / 8;
+  font-size: clamp(4rem, 13vw, 13rem);
+  line-height: 0.9;
+}
+.about__text {
+  grid-column: 9 / 13;
+  display: grid;
+  gap: 1.4em;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  padding-top: 1.5em;
+}
+@media (max-width: 800px) {
+  .about__title,
+  .about__text {
+    grid-column: 1 / -1;
+  }
+}
