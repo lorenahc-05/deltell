@@ -34,6 +34,12 @@ const W = 14, L = 16, H = 4.6; // ancho, largo y alto
 const Z_BACK = -11, Z_FRONT = Z_BACK + L;
 const WALL = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.92 });
 
+// Sala original (suelo, techo, paredes, zócalo, tiras y acentos). Se oculta cuando el kit de entorno está activo.
+const KIT = { enabled: true };
+const legacy = new THREE.Group();
+legacy.name = 'sala_original';
+scene.add(legacy);
+
 function floorTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -60,19 +66,19 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.position.set(0, 0, Z_BACK + L / 2);
 floor.receiveShadow = true;
-scene.add(floor);
+legacy.add(floor);
 
 const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }));
 ceiling.rotation.x = Math.PI / 2;
 ceiling.position.set(0, H, Z_BACK + L / 2);
-scene.add(ceiling);
+legacy.add(ceiling);
 
 function wall(w, h, x, y, z, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), WALL);
   m.position.set(x, y, z);
   m.rotation.y = ry;
   m.receiveShadow = true;
-  scene.add(m);
+  legacy.add(m);
   return m;
 }
 wall(W, H, 0, H / 2, Z_BACK, 0); // fondo
@@ -85,7 +91,7 @@ for (const [w, x, z, ry] of [[W, 0, Z_BACK + 0.01, 0], [L, -W / 2 + 0.01, Z_BACK
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.02), baseboard);
   b.position.set(x, 0.06, z);
   b.rotation.y = ry;
-  scene.add(b);
+  legacy.add(b);
 }
 
 // tiras de luz en el techo
@@ -93,14 +99,14 @@ const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92
 for (const x of [-4.5, 0, 4.5]) {
   const s = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, L - 2), strip);
   s.position.set(x, H - 0.02, Z_BACK + L / 2);
-  scene.add(s);
+  legacy.add(s);
 }
 // acento rosa a cada lado del fondo
 const pink = new THREE.MeshBasicMaterial({ color: new THREE.Color('#d9347b').multiplyScalar(1.4) });
 for (const x of [-4.6, 4.6]) {
   const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.4, 0.03), pink);
   s.position.set(x, 2.1, Z_BACK + 0.03);
-  scene.add(s);
+  legacy.add(s);
 }
 
 /* ---------- fachada y portón de cristal ---------- */
@@ -196,10 +202,99 @@ const hit = new THREE.Mesh(
 hit.position.set(LOOK_POS.x, PLINTH_H + 0.95, LOOK_POS.z);
 scene.add(hit);
 
+/* ---------- kit de entorno DELTELL (8 GLB modulares) ---------- */
+// Kit en metros: 18 x 14 x 6,2 m, suelo en Y=0, pared trasera en Z=-6,9, frente abierto hacia +Z.
+// Las piezas "de cascarón" (suelo, paredes, techo, incrustaciones) se estiran para encajar en la sala;
+// las decorativas (nichos, paneles, pantallas, pedestales) conservan su proporción y solo se recolocan.
+// Cada pieza es un grupo con nombre en `kitGroups` (visible, mover, sustituir). No toca maniquíes ni peanas.
+const kitGroups = {};
+(async () => {
+  if (!KIT.enabled) return;
+  try {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    const KW = 18, KD = 13.8, KH = 6.2, KBACK = -6.9, KWALL = 8.79, KWALL_Z = -6.79;
+    const sx = W / KW, sy = H / KH, sz = L / KD, u = 0.75;
+    const zMap = (z) => Z_BACK + (z - KBACK) * sz;
+    const SHELL = [['01_suelo', 'suelo'], ['02_paredes_base', 'paredes_base'], ['05_incrustaciones_suelo', 'incrustaciones_suelo'], ['06_techo_iluminacion', 'techo_iluminacion']];
+    const DECOR = [['03_paneles_fondo', 'paneles_fondo'], ['04_nichos_laterales', 'nichos_laterales'], ['07_pantallas_metalicas', 'pantallas_metalicas'], ['08_mobiliario_escenico', 'mobiliario_escenico']];
+    const load = (f) => loader.loadAsync(`./models/kit/${f}.glb`);
+    const [shell, decor] = await Promise.all([Promise.all(SHELL.map(([f]) => load(f))), Promise.all(DECOR.map(([f]) => load(f)))]);
+
+    const prep = (root) => root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = false; o.receiveShadow = true;
+      for (const m of [].concat(o.material)) if (m.map) m.map.anisotropy = maxAniso;
+    });
+
+    SHELL.forEach(([, name], i) => {
+      const g = new THREE.Group();
+      g.name = `kit_${name}`;
+      g.add(shell[i].scene);
+      g.scale.set(sx, sy, sz);
+      g.position.set(0, 0, Z_BACK - KBACK * sz);
+      prep(g);
+      scene.add(g);
+      kitGroups[name] = g;
+    });
+
+    DECOR.forEach(([, name], i) => {
+      const g = new THREE.Group();
+      g.name = `kit_${name}`;
+      g.add(decor[i].scene);
+      const meshes = [];
+      decor[i].scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+      meshes.forEach((mesh, k) => {
+        const geo = mesh.geometry.clone();
+        geo.computeBoundingBox();
+        const b = geo.boundingBox.clone(), c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+        geo.translate(-c.x, -c.y, -c.z);
+        mesh.geometry = geo;
+        let px = c.x * sx, py = c.y * sy, pz = zMap(c.z);
+        if (Math.abs(c.x) > 6.5) { // pegado a la pared lateral: conserva la holgura con el muro
+          const sg = Math.sign(c.x), far = sg < 0 ? -b.min.x : b.max.x;
+          px = sg * (KWALL * sx - (KWALL - far) * u - h.x * u);
+        }
+        if (c.z < -6 && Math.abs(c.x) < 8) { // pegado a la pared trasera
+          pz = zMap(KWALL_Z) + (b.min.z - KWALL_Z) * u + h.z * u;
+        }
+        if (b.min.y < 0.3) py = b.min.y * sy + h.y * u; // apoyado en el suelo
+        mesh.position.set(px, py, pz);
+        mesh.scale.setScalar(u);
+        if (name === 'mobiliario_escenico' && k < 4) colliders.push({ x: px, z: pz, r: h.x * u + 0.3 });
+      });
+      prep(g);
+      scene.add(g);
+      kitGroups[name] = g;
+    });
+
+    // el kit sustituye la sala original (no se duplican suelo ni paredes)
+    legacy.visible = false;
+    WALL.color.set(0xd9cdb9); // cara interior de la fachada, a juego con la piedra caliza
+
+    // luz cálida discreta equivalente a los emisores LED del techo
+    const ledLights = new THREE.Group();
+    ledLights.name = 'kit_luces_led';
+    for (const z of [3.5, -0.5, -4.5, -8.5]) {
+      const p = new THREE.PointLight(0xffe2bd, 7, 9, 2);
+      p.position.set(0, H - 0.5, z);
+      ledLights.add(p);
+    }
+    scene.add(ledLights);
+    kitGroups.luces_led = ledLights;
+    scene.environmentIntensity = 0.7;
+    window.__kit = { groups: kitGroups, legacy, toggle: (on) => { for (const g of Object.values(kitGroups)) g.visible = on; legacy.visible = !on; } };
+  } catch (err) {
+    console.warn('No se pudo cargar el kit de entorno', err);
+    legacy.visible = true;
+  }
+})();
+
 /* ---------- escaparate (GLB) contra la pared izquierda ---------- */
 // El modelo viene con Z arriba (trimesh): se endereza y se escala para que quepa bajo el techo.
-const SHOP = { scale: 0.74, z: -1.8, flip: false };
+const SHOP = { enabled: false, scale: 0.74, z: -1.8, flip: false }; // desactivado: el kit de entorno ocupa esa pared
 (async () => {
+  if (!SHOP.enabled) return;
   try {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     const gltf = await new GLTFLoader().loadAsync('./models/escaparate-prada.glb');
