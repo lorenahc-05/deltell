@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { studioEnvironment } from './common.js';
 import { buildLook, buildNudeMannequin } from './garments.js';
+import { buildEntrance, DOOR } from './entrance.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -19,7 +20,7 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xebebec);
-scene.fog = new THREE.Fog(0xebebec, 14, 30);
+scene.fog = new THREE.Fog(0xebebec, 24, 60);
 scene.environment = studioEnvironment(renderer);
 scene.environmentIntensity = 0.55;
 
@@ -75,13 +76,12 @@ function wall(w, h, x, y, z, ry) {
   return m;
 }
 wall(W, H, 0, H / 2, Z_BACK, 0); // fondo
-wall(W, H, 0, H / 2, Z_FRONT, Math.PI); // entrada
 wall(L, H, -W / 2, H / 2, Z_BACK + L / 2, Math.PI / 2);
 wall(L, H, W / 2, H / 2, Z_BACK + L / 2, -Math.PI / 2);
 
 // zócalo
 const baseboard = new THREE.MeshStandardMaterial({ color: 0x2b2926, roughness: 0.6 });
-for (const [w, x, z, ry] of [[W, 0, Z_BACK + 0.01, 0], [W, 0, Z_FRONT - 0.01, Math.PI], [L, -W / 2 + 0.01, Z_BACK + L / 2, Math.PI / 2], [L, W / 2 - 0.01, Z_BACK + L / 2, -Math.PI / 2]]) {
+for (const [w, x, z, ry] of [[W, 0, Z_BACK + 0.01, 0], [L, -W / 2 + 0.01, Z_BACK + L / 2, Math.PI / 2], [L, W / 2 - 0.01, Z_BACK + L / 2, -Math.PI / 2]]) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.02), baseboard);
   b.position.set(x, 0.06, z);
   b.rotation.y = ry;
@@ -102,6 +102,10 @@ for (const x of [-4.6, 4.6]) {
   s.position.set(x, 2.1, Z_BACK + 0.03);
   scene.add(s);
 }
+
+/* ---------- fachada y portón de cristal ---------- */
+const entrance = buildEntrance({ scene, zFront: Z_FRONT, roomWidth: W, roomHeight: H, interiorWall: WALL, maxAniso });
+entrance.setLogo('rosa');
 
 /* ---------- luz ---------- */
 scene.add(new THREE.HemisphereLight(0xfffaf3, 0xbdb7ad, 0.85));
@@ -209,9 +213,6 @@ async function textPlane({ text, w, h, px, font, color, bg = null, letter = 0, a
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
 }
 (async () => {
-  const brand = await textPlane({ text: 'DELTELL', w: 7.2, h: 1.4, px: 360, font: '400 360px "Instrument Serif"', color: '#0d0d0d', letter: 70 });
-  brand.position.set(0, 3.0, Z_BACK + 0.012);
-  scene.add(brand);
   const plaque = await textPlane({ text: 'Look 01 · Estola de pelo y falda de cuero', w: 1.8, h: 0.2, px: 74, font: 'italic 400 74px "Instrument Serif"', color: '#3a3733' });
   plaque.rotation.x = -Math.PI / 2;
   plaque.position.set(0, 0.004, LOOK_POS.z + 1.25);
@@ -335,13 +336,48 @@ $('#close-look').addEventListener('click', closeLook);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay.classList.contains('open')) closeLook(); });
 addEventListener('message', (e) => { if (e.data === 'close-look') closeLook(); });
 
-/* ---------- entrada ---------- */
+/* ---------- entrada: portón, apertura y travesía ---------- */
+const intro = { phase: 'idle', t0: 0, startZ: 0 };
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+const DOOR_OPEN = 1.85;
+const START_Y = 1.55;
+const frontZ = () => Z_FRONT + DOOR.wall + (camera.aspect < 1 ? 9.2 : 5.3);
+
 $('#enter').addEventListener('click', () => {
+  if (intro.phase !== 'idle') return;
   $('#intro').classList.add('gone');
-  paused = false;
+  intro.phase = 'anim';
+  intro.t0 = performance.now();
+  intro.startZ = frontZ();
   if (!coarse) lockPointer();
   renderer.domElement.focus?.();
 });
+function updateIntro(now) {
+  if (intro.phase === 'idle') {
+    const t = now * 0.00025;
+    const sway = reduceMotion ? 0 : 1;
+    camera.position.set(Math.sin(t) * 0.35 * sway, START_Y, frontZ());
+    camera.rotation.set(-0.07, -Math.sin(t) * 0.035 * sway, 0);
+    entrance.setOpen(0);
+    return;
+  }
+  const t = (now - intro.t0) / 1000;
+  const door = ease(clamp01((t - 0.3) / 2.6));
+  const move = ease(clamp01((t - 1.3) / 4.4));
+  entrance.setOpen(DOOR_OPEN * door);
+  const x0 = camera.position.x;
+  camera.position.set(x0 * (1 - move), START_Y + (EYE - START_Y) * move, intro.startZ + (3.6 - intro.startZ) * move);
+  camera.rotation.set(-0.07 + (-0.02 + 0.07) * move, camera.rotation.y * (1 - move), 0);
+  if (door >= 1 && move >= 1) {
+    intro.phase = 'done';
+    player.pos.set(0, EYE, 3.6);
+    player.yaw = 0;
+    player.pitch = -0.02;
+    paused = false;
+    document.body.classList.remove('intro');
+  }
+}
 
 /* ---------- bucle ---------- */
 function resize() {
@@ -357,6 +393,7 @@ const vel = new THREE.Vector3();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (intro.phase !== 'done') updateIntro(performance.now());
   if (!paused) {
     // dirección de movimiento
     let f = 0, s = 0;
