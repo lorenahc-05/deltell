@@ -51,6 +51,8 @@ export type Hero =
       type: 'scroll';
       /** Fotos en orden. Sin `src` se pinta un placeholder con el color `tone`. */
       slides: { src?: string; alt?: string; tone?: string }[];
+      /** 'vertical' (por defecto): cada foto sube desde abajo. 'horizontal': entra de derecha a izquierda. */
+      direction?: 'vertical' | 'horizontal';
     };
 
 export interface Collection {
@@ -103,8 +105,9 @@ const sampleBlocks = (): Block[] => [
 ];
 
 // Hero de ejemplo con transición de scroll (3 fotos placeholder).
-const sampleScrollHero = (tone: string): Hero => ({
+const sampleScrollHero = (tone: string, direction: 'vertical' | 'horizontal' = 'vertical'): Hero => ({
   type: 'scroll',
+  direction,
   slides: [{ tone }, { tone: '#1c1c1c' }, { tone: '#b8456f' }],
 });
 
@@ -194,7 +197,5 @@ export const collections: Collection[] = [
   dermis,
   vixen,
   // Prototipo: pendientes de recibir material (fotos, vídeo y textos)
-  { slug: 'coleccion-03', name: 'Colección 03', season: 'Temporada', hero: sampleScrollHero('#7d8388'), tone: '#7d8388', lead: 'Frase corta de la colección.', blocks: sampleBlocks() },
-  { slug: 'coleccion-04', name: 'Colección 04', season: 'Temporada', hero: { type: 'video', src: '/video/colecciones/coleccion-04.mp4' }, tone: '#b8456f', lead: 'Frase corta de la colección.', blocks: sampleBlocks() },
-  { slug: 'coleccion-05', name: 'Colección 05', season: 'Temporada', hero: sampleScrollHero('#b9a791'), tone: '#b9a791', lead: 'Frase corta de la colección.', blocks: sampleBlocks() },
+  { slug: 'coleccion-03', name: 'Colección 03', season: 'Temporada', hero: sampleScrollHero('#7d8388', 'horizontal'), tone: '#7d8388', lead: 'Frase corta de la colección.', blocks: sampleBlocks() },
 ];

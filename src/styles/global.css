@@ -1328,6 +1328,9 @@ html.intro .brand {
 .chero__slide:not(:first-child) {
   clip-path: inset(100% 0 0 0); /* empiezan escondidas; el JS las va subiendo */
 }
+.chero--h .chero__slide:not(:first-child) {
+  clip-path: inset(0 0 0 100%); /* empiezan fuera por la derecha */
+}
 .chero__slide-in {
   position: absolute;
   inset: 0;
