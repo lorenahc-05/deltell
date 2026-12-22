@@ -851,7 +851,7 @@ html.intro .brand {
   padding: clamp(32px, 5vw, 72px) var(--gutter) clamp(16px, 2vw, 28px);
 }
 .coll-hero h1 {
-  font-size: clamp(3rem, 10vw, 10rem);
+  font-size: clamp(2.6rem, 7vw, 7rem);
 }
 
 /* Filas de lado a lado, como lomos de libros apoyados en horizontal.
@@ -1407,8 +1407,8 @@ html.intro .brand {
 }
 .about__title {
   grid-column: 1 / 8;
-  font-size: clamp(4rem, 13vw, 13rem);
-  line-height: 0.9;
+  font-size: clamp(2.6rem, 7vw, 7rem);
+  line-height: 0.92;
 }
 .about__text {
   grid-column: 9 / 13;

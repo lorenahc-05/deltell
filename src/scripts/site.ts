@@ -126,7 +126,7 @@ async function runIntro() {
   const measure = () => {
     brand.style.transform = '';
     const r = brand.getBoundingClientRect();
-    const targetW = Math.min(window.innerWidth * 0.8, 1180);
+    const targetW = Math.min(window.innerWidth * 0.55, 760);
     s = targetW / r.width;
     dx = window.innerWidth / 2 - (r.left + r.width / 2);
     dy = window.innerHeight / 2 - (r.top + r.height / 2);

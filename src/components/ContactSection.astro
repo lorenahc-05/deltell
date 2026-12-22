@@ -7,7 +7,6 @@ interface Props {
 const { heading: Tag = 'h2' } = Astro.props;
 
 const modes = [
-  { id: 'showroom', label: 'Showroom' },
   { id: 'colaboracion', label: 'Colaboración' },
   { id: 'informacion', label: 'Información' },
 ];
@@ -45,7 +44,7 @@ const modes = [
       </div>
 
       <form class="form" id="contact-form" role="tabpanel" novalidate data-form>
-        <input type="hidden" name="motivo" value="showroom" data-motivo />
+        <input type="hidden" name="motivo" value="colaboracion" data-motivo />
 
         <div class="field">
           <label for="f-nombre">Nombre</label>
@@ -56,22 +55,8 @@ const modes = [
           <input id="f-email" name="email" type="email" autocomplete="email" required />
         </div>
 
-        <!-- Showroom -->
-        <div class="field" data-for="showroom">
-          <label for="f-empresa">Tienda / empresa</label>
-          <input id="f-empresa" name="empresa" type="text" />
-        </div>
-        <div class="field" data-for="showroom">
-          <label for="f-ciudad">Ciudad y país</label>
-          <input id="f-ciudad" name="ciudad" type="text" />
-        </div>
-        <div class="field field--full" data-for="showroom">
-          <label for="f-visita">Fecha preferida de visita</label>
-          <input id="f-visita" name="fecha_visita" type="text" placeholder="Mes o semana aproximada" />
-        </div>
-
         <!-- Colaboración -->
-        <div class="field" data-for="colaboracion" hidden>
+        <div class="field" data-for="colaboracion">
           <label for="f-tipo">Tipo de colaboración</label>
           <select id="f-tipo" name="tipo_colaboracion">
             <option>Editorial / prensa</option>
@@ -80,7 +65,7 @@ const modes = [
             <option>Otra</option>
           </select>
         </div>
-        <div class="field" data-for="colaboracion" hidden>
+        <div class="field" data-for="colaboracion">
           <label for="f-enlace">Instagram o portfolio</label>
           <input id="f-enlace" name="enlace" type="text" />
         </div>
@@ -114,7 +99,6 @@ const modes = [
   const root = document.querySelector<HTMLElement>('[data-contact]');
   if (root) {
     const blurbs: Record<string, string> = {
-      showroom: 'Para tiendas y compradores que quieran ver la colección en persona.',
       colaboracion: 'Cuéntanos tu proyecto y por qué encaja con DELTELL.',
       informacion: 'Prensa, pedidos, piezas a medida o cualquier duda.',
     };
@@ -141,9 +125,9 @@ const modes = [
     };
 
     tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode!)));
-    // Permite enlazar /contacto#showroom, #colaboracion, #informacion
+    // Permite enlazar /contacto#colaboracion, #informacion
     const initial = location.hash.slice(1);
-    setMode(blurbs[initial] ? initial : 'showroom');
+    setMode(blurbs[initial] ? initial : 'colaboracion');
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
