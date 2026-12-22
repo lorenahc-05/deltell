@@ -2,11 +2,43 @@
 import Base from '../layouts/Base.astro';
 ---
 
-<Base title="Armario DELTELL">
-  <main class="page">
-    <div class="page-hero">
-      <h1 class="display">Armario DELTELL</h1>
-      <p>Página en construcción. Aquí irán las piezas del armario (y, más adelante, la tienda).</p>
-    </div>
+<Base
+  title="Armario DELTELL"
+  description="Recorre el armario de DELTELL en primera persona. De momento, un look vestido: estola de pelo y falda de cuero."
+>
+  <main class="page showroom-page">
+    <!-- El showroom 3D vive en /public/prototipo-3d/showroom.html (three.js, sin dependencias nuevas). -->
+    <iframe
+      class="showroom-frame"
+      src="/prototipo-3d/showroom.html"
+      title="Armario DELTELL: showroom en primera persona"
+      allow="fullscreen"
+    ></iframe>
+    <noscript>
+      <div class="page-hero">
+        <h1 class="display">Armario DELTELL</h1>
+        <p>El showroom 3D necesita JavaScript. Mientras tanto, escríbenos desde la página de contacto.</p>
+      </div>
+    </noscript>
   </main>
 </Base>
+
+<style is:global>
+  /* Página inmersiva: ocupa toda la pantalla bajo el header y no hace scroll. */
+  body:has(.showroom-page) {
+    overflow: hidden;
+  }
+  body:has(.showroom-page) .footer {
+    display: none;
+  }
+  .showroom-page {
+    height: 100svh;
+  }
+  .showroom-frame {
+    display: block;
+    width: 100%;
+    height: calc(100svh - var(--header-h));
+    border: 0;
+    background: #e9e6e1;
+  }
+</style>

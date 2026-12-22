@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Armario DELTELL — showroom</title>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+  <style>
+    @font-face { font-family: 'Instrument Serif'; src: url('./fonts/instrument-serif-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Instrument Serif'; src: url('./fonts/instrument-serif-latin-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+    @font-face { font-family: 'Inter Tight'; src: url('./fonts/inter-tight-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+    :root { --paper: #fff; --ink: #0d0d0d; --ink-soft: #5c5c5c; --pink: #d9347b; --line: rgba(13,13,13,.16);
+            --serif: 'Instrument Serif', 'Times New Roman', serif; --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #ebebec; }
+    body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+    :focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+    button { font: inherit; cursor: pointer; }
+
+    #stage { position: fixed; inset: 0; }
+    #stage canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+    body.is-locked #stage canvas { cursor: none; }
+
+    /* mira */
+    #cross { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+             background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(13,13,13,.55); pointer-events: none; transition: transform .2s, background .2s; }
+    body.aiming #cross { transform: scale(2.6); background: var(--pink); box-shadow: 0 0 0 1px #fff; }
+    body.has-touch #cross { display: none; }
+    #label { position: fixed; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
+             background: var(--ink); color: #fff; font-size: 13px; letter-spacing: .01em; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; }
+    body.aiming #label { opacity: 1; }
+
+    /* ayuda inferior */
+    #help { position: fixed; left: 18px; bottom: 16px; font-size: 12px; color: #0d0d0d; background: rgba(255,255,255,.82); padding: 6px 12px; border-radius: 999px; pointer-events: none; }
+    body.has-touch #help { display: none; }
+
+    /* joystick táctil */
+    #joy { position: fixed; left: 22px; bottom: 26px; width: 118px; height: 118px; border-radius: 50%; display: none;
+           background: rgba(255,255,255,.35); border: 1px solid rgba(13,13,13,.25); touch-action: none; backdrop-filter: blur(6px); }
+    #joy-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: var(--ink); opacity: .78; }
+    body.has-touch #joy { display: block; }
+
+    /* intro */
+    #intro { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(244,244,245,.92); backdrop-filter: blur(8px); transition: opacity .5s; z-index: 5; }
+    #intro.gone { opacity: 0; pointer-events: none; }
+    .card { max-width: 440px; text-align: left; }
+    .card h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.6rem, 8vw, 4rem); line-height: 1; margin: 0 0 14px; }
+    .card h1 em { color: var(--pink); }
+    .card p { margin: 0 0 18px; font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); }
+    .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 22px; font-size: 13.5px; }
+    .keys b { font-weight: 600; }
+    body.has-touch .keys.desk { display: none; }
+    body:not(.has-touch) .keys.touch { display: none; }
+    .btn { border: 1px solid var(--ink); background: var(--ink); color: #fff; border-radius: 999px; padding: 13px 26px; font-size: 15px; transition: background .2s, border-color .2s; }
+    .btn:hover:not(:disabled) { background: var(--pink); border-color: var(--pink); }
+    .btn:disabled { opacity: .45; cursor: default; }
+    #loading { margin: 0 0 16px; font-family: var(--serif); font-style: italic; font-size: 20px; }
+    #loading[hidden] { display: none; }
+
+    /* visor del look */
+    #overlay { position: fixed; inset: 0; z-index: 10; background: #fff; display: grid; grid-template-rows: auto 1fr; visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
+    #overlay.open { visibility: visible; opacity: 1; transition: opacity .3s; }
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+    .bar span { font-family: var(--serif); font-size: 22px; }
+    .bar button { border: 1px solid var(--ink); background: #fff; border-radius: 999px; padding: 8px 16px; font-size: 13.5px; }
+    .bar button:hover { background: var(--ink); color: #fff; }
+    #frame { width: 100%; height: 100%; border: 0; }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="cross" aria-hidden="true"></div>
+  <div id="label" aria-live="polite"></div>
+  <div id="help">WASD o flechas para caminar · ratón para mirar · Mayús corre · Esc suelta el ratón</div>
+  <div id="joy" aria-label="Mover"><div id="joy-knob"></div></div>
+
+  <div id="intro">
+    <div class="card">
+      <h1>Armario <em>DELTELL</em></h1>
+      <p>Un showroom para recorrer a tu aire. De momento solo hay un look vestido: acércate y haz clic para verlo de cerca.</p>
+      <div class="keys desk"><b>W A S D</b><span>o las flechas, para caminar</span><b>Ratón</b><span>para mirar a tu alrededor</span><b>Mayús</b><span>para ir más rápido</span><b>Clic</b><span>sobre el look para abrirlo</span><b>Esc</b><span>para soltar el ratón</span></div>
+      <div class="keys touch"><b>Círculo</b><span>abajo a la izquierda, para caminar</span><b>Arrastrar</b><span>para mirar a tu alrededor</span><b>Tocar</b><span>el look para abrirlo</span></div>
+      <p id="loading">Preparando la sala…</p>
+      <button class="btn" id="enter" type="button" disabled>Entrar al armario</button>
+    </div>
+  </div>
+
+  <div id="overlay" aria-hidden="true" role="dialog" aria-label="Look 01">
+    <div class="bar"><span>Look 01</span><button id="close-look" type="button">← Volver al armario</button></div>
+    <iframe id="frame" title="Look 01 en 3D" loading="lazy"></iframe>
+  </div>
+
+  <script>
+    if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('has-touch');
+  </script>
+  <script type="module" src="./showroom.js"></script>
+</body>
+</html>
